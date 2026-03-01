@@ -1,0 +1,564 @@
+---
+title: "Tema 4"
+subtitle: Tratamiento de Datos. Grado en Ciencia de Datos- UV
+author: "Marcelino Martínez"
+#date:  "`r Sys.Date()`"  #Pondría la fecha del día actual
+params:
+  lang: ES
+lang: "`r switch(params$lang, ES = 'es-ES', EN = 'en-US')`"
+output:
+  html_document:
+    echo: yes
+    number_sections: yes
+    theme: lumen
+    toc: yes
+  pdf_document:
+    toc: yes
+    toc_depth: 3
+    number_sections: yes
+  html_notebook:
+    echo: yes
+    number_sections: yes
+    toc: yes
+language:
+  label:
+    fig: 'Figura '
+    tab: 'Tabla '
+    eq: 'Ecuación '
+    thm: 'Teorema '
+    lem: 'Lema '
+    def: 'Definición '
+    cor: 'Corolario '
+    prp: 'Proposición '
+    exm: 'Ejemplo '
+    exr: 'Ejercicio '
+    proof: 'Demostración. '
+    remark: 'Nota: '
+    solution: 'Solución. '
+---
+
+```{r setup, cache = F, echo = F, message = F, warning = F, tidy = F}
+rm(list=ls())
+# CONFIGURACIÓN GENERAL
+library(knitr)
+options(width = 100)
+# Opciones generales chunks
+opts_chunk$set(echo=T,message = F, error = F, warning = F, comment = NA, fig.align = 'center', dpi = 100, tidy = F, cache.path = '.cache/', fig.path = './figure/')
+
+#options(xtable.type = 'html')
+knit_hooks$set(inline = function(x) {
+  
+  if(is.numeric(x)) {
+    round(x, getOption('digits'))
+  } else {
+    paste(as.character(x), collapse = ', ')
+  }
+})
+#knit_hooks$set(plot = knitr:::hook_plot_html)
+```
+
+
+```{r, message=FALSE}
+# Asegúrate que el paquete "pacman" está instalado
+if (!require("pacman")) install.packages("pacman")
+
+```
+
+```{r}
+# Especificamos las librerías necesarias en esta lista
+
+p_load(MASS,knitr,tidyverse,magrittr)
+
+```
+
+
+# Manejo de datos.
+
+Todos los ejemplos han sido extraídos del libro R in action de Rober Kabacoff. Capítulo 4
+
+## Operaciones básicas.
+
+```{r}
+
+# Creación del data frame
+
+manager <- c(1, 2, 3, 4, 5)
+date <- c("10/24/08", "10/28/08", "10/1/08", "10/12/08", "5/1/09")
+country <- c("US", "US", "UK", "UK", "UK")
+gender <- c("M", "F", "F", "M", "F")
+age <- c(32, 45, 25, 39, 99)
+q1 <- c(5, 3, 3, 3, 2)
+q2 <- c(4, 5, 5, 3, 2)
+q3 <- c(5, 2, 5, 4, 1)
+q4 <- c(5, 5, 5, NA, 2)
+q5 <- c(5, 5, 2, NA, 1)
+leadership <- data.frame(manager, date, country, gender, age,q1, q2, q3, q4, q5, stringsAsFactors=FALSE)
+```
+
+### Crear nuevas variables
+
+```{r}
+# Crear nuevas variables
+        
+mydata<-data.frame(x1 = c(2, 2, 6, 4),
+                   x2 = c(3, 4, 2, 8))
+
+## Opción 1
+mydata$sumx  <-  mydata$x1 + mydata$x2
+mydata$meanx <- (mydata$x1 + mydata$x2)/2
+## Opción 2
+attach(mydata)
+mydata$sumx  <-  x1 + x2
+mydata$meanx <- (x1 + x2)/2
+detach(mydata)
+## Opción 3
+mydata <- transform(mydata,
+                    sumx  =  x1 + x2,
+                    meanx = (x1 + x2)/2)
+## Veremos una opción 4 --> mutate
+
+```
+
+### Recodificación
+
+```{r}
+## Se ha usado 99 para indicar un valor faltante de fecha, MALA ELECCIÓN, aunque improbable
+#podría se una edad válida.
+leadership$age[leadership$age  == 99]     <- NA
+
+## Categorizamos una variable continua 
+leadership$agecat[leadership$age  > 75]   <- "Elder"
+leadership$agecat[leadership$age >= 55 &
+                  leadership$age <= 75]   <- "Middle Aged"
+leadership$agecat[leadership$age  < 55]   <- "Young"
+head(leadership)
+
+#Otra forma de discretización usando CUT
+leadership$AgeRange<-cut(leadership$age,breaks = c(-Inf,55,75,Inf),
+          right=TRUE,labels=c('Young','Middle Aged','Elder'))
+
+## Lo adecuado sería transformar la variable agecat en  un factor
+```
+
+### Renombrar una variable
+
+```{r}
+names(leadership)[2] <- "testDate"
+
+names(leadership)[6:10] <- c("item1", "item2", "item3", "item4", "item5")
+
+#Otra forma, lo veremos más adelante 
+library(dplyr)
+leadership<-rename(leadership,pais=country,sexo=gender,fechaTest=testDate,edad=age)
+head(leadership)
+```
+
+### Valores perdidos
+
+```{r}
+is.na(leadership)
+completo<-na.omit(leadership)
+(completo)
+```
+
+### Excluyendo valores perdidos del análisis
+
+```{r}
+leadership$edad
+mean(leadership$edad)
+mean(leadership$edad,na.rm=TRUE)
+
+```
+
+### Operaciones básicas con fechas
+
+![Formatos Fecha y Hora](./figure/formatosFechaHora.pdf)
+
+```{r}
+
+mydates <- as.Date(c("2007-06-22", "2004-02-13"))
+(mydates)
+strDates <- c("01/05/1965", "08/16/1975")
+(strDates)
+dates <- as.Date(strDates, "%m/%d/%Y")
+class(dates)
+#
+myformat <- "%m/%d/%y"
+
+class(leadership$fechaTest)
+leadership$fechaTest <- as.Date(leadership$fechaTest, myformat)
+class(leadership$fechaTest)
+
+# formato de salida
+library(lubridate)# para usar la función today() 
+today <- Sys.Date()
+format(today, format="%B %d %Y")
+format(today, format="%A")
+format(today,format="Valencia a %d de %B de %Y")
+format(now(),format="Son las %H horas %M minutos y  %S segundos")
+hoy<-as.POSIXlt(now())
+str(hoy)
+
+
+```
+
+### Operaciones ordenación
+
+```{r}
+(leadership)
+# Ordenación según la variable sexo
+newdata <- leadership[order(leadership$sexo),]
+
+(newdata)
+#Ordenación por sexo y posteriormente por país
+newdata <- leadership[order(leadership$sexo,leadership$pais),]
+(newdata)
+#Ordenación por pais y posteriormente por sexo
+newdata <- leadership[order(leadership$pais,leadership$sexo),]
+(newdata)
+```
+
+### Extraer variables
+
+```{r}
+newdata <- leadership[, c(6:10)]
+myvars <- c("item1", "item2", "item3", "item4", "item5")
+newdata <-leadership[myvars]
+myvars <- paste("item", 1:5, sep="")
+newdata <- leadership[myvars]
+```
+
+### Excluir variables
+
+```{r}
+myvars <- names(leadership) %in% c("item3", "item4")
+newdata <- leadership[!myvars]
+# Si sabemos las columnas ...
+newdata <- leadership[c(-8,-9)]
+# Otra forma
+leadership$item3 <- leadership$item4 <- NULL
+```
+
+### Seleccionar variables
+
+```{r}
+newdata <- leadership[1:3,]
+newdata <- leadership[leadership$sexo=="M" &
+                      leadership$edad > 30,]
+
+# Selección de filas
+attach(leadership)
+newdata <- leadership[sexo=='M' & edad > 30,]
+detach(leadership)
+
+# Seleccion con fechas
+# Actuamos sobre la columna de fecha.
+leadership$fecha <- as.Date(leadership$fecha, "%m/%d/%y")
+startdate <- as.Date("2009-01-01") 
+enddate <- as.Date("2009-10-31")
+newdata <- leadership[which(leadership$fecha >= startdate &
+           leadership$fecha <= enddate),]
+
+# Seleccion usando la función subset()
+newdata <- subset(leadership, edad >= 35 | edad < 24,select=c(item1, item2, item5))
+newdata <- subset(leadership, sexo=="M" & edad > 25,
+                  select=sexo:item2)
+```
+
+## Reshape Data
+
+Obtenido del enlace [TidyR ejemplos](https://rstudio-pubs-static.s3.amazonaws.com/221386_a6b7054b6536462fb3ba49e0341142e5.html)
+
+### Gather
+
+```{r}
+library(tidyr)
+ex_wide <- data.frame(id = c("gene1", "gene2", "gene3", "gene4"),
+                      annotation = c("m protein", "k protein", "l protein", "y protein"),
+                      L4_control_A1 = rnorm(4, mean = 20, sd = 3), 
+                      C6_control_A1 = rnorm(4, mean = 20, sd = 3),
+                      L4_chemical_A1 = rnorm(4, mean = 20, sd = 3), 
+                      C6_chemical_A1 = rnorm(4, mean = 20, sd = 3) )
+
+print(ex_wide)
+```
+
+Combina para que las diferentes pruebas (L4_control_A1, L4_chemical_A1, L6_control_A1, L6_chemical_A1) sean una nueva variable **expression**, y su valor se almacene en la variable **sample**. Al nuevo data frame llámale **ex_tidy**. - Repite con un selección numérica de columnas - Repite indicando qué columnas no se deben considerar
+
+```{r}
+ex_tidy<-ex_wide%>%gather(key=expression,value = sample,L4_control_A1:C6_chemical_A1)
+print(ex_tidy)
+```
+
+Las columnas que se fusionan, por defecto son todas, pero podemos especificar las que consideremos. Las restantes duplican sus valores cuando es necesario.
+
+### Spread
+
+Expande el conjunto según la variable **expression**, y el valor **sample**. Al conjunto llámale *ex_wide2*
+
+```{r}
+ex_wide2<-ex_tidy%>%spread(key = expression,value=sample)
+print(ex_wide2)
+```
+
+### Separate /gather / Operadores tubería.
+
+Haz las operaciones oportunas para que el data frame obtenido sea el siguiente:
+
+```{r, echo=TRUE, eval=FALSE}
+## id annotation genotype expression
+## 1 gene1 m protein L4 20.03264
+## 2 gene2 k protein L4 16.33984
+## 3 gene3 l protein L4 23.83528
+## 4 gene4 y protein L4 19.30899
+## 5 gene1 m protein C6 18.53278
+## 6 gene2 k protein C6 21.70951
+## 7 gene3 l protein C6 22.35775
+## 8 gene4 y protein C6 20.63984
+## 9 gene1 m protein L4 19.37990
+## 10 gene2 k protein L4 20.83055
+## 11 gene3 l protein L4 18.76834
+## 12 gene4 y protein L4 17.05445
+## 13 gene1 m protein C6 16.83346
+## 14 gene2 k protein C6 16.55448
+## 15 gene3 l protein C6 20.31720
+## 16 gene4 y protein C6 22.02048
+```
+
+
+```{r}
+library(magrittr)
+
+df<-ex_wide %>%
+    gather(key=expression, value=sample, -id,-annotation) %T>%
+  print()%>%
+  separate(col=expression,into=c('genotype'),sep = '_')%T>% # Solo se queda con la primera
+  #separate(col=expression,into=c('genotype','basura1','basura2'),sep = '_')%T>%    #Posteriormente habría que eliminar las dos columnas basura1 y basura 2
+  print()
+  
+  
+```
+
+## Transform Data
+
+### group_by
+
+```{r}
+library(ggplot2) # contiene el conjunto de datos mpg
+mpg %>% group_by(cyl)%>% head
+mpg %>% group_by(cyl,trans)%>% head
+mpg %>% group_by(cyl,drv)%>%summarize(N=n())
+```
+
+### summarise
+
+```{r}
+iris %>% summarise(Mean_Sepal.Length = mean(Sepal.Length))
+
+iris %>% group_by(Species)%>%summarise(Mean_Sepal.Length = mean(Sepal.Length))
+
+
+iris %>% summarise(Min = min(Sepal.Length, na.rm=TRUE),
+                     Median = median(Sepal.Length, na.rm=TRUE),
+                     Mean = mean(Sepal.Length, na.rm=TRUE),
+                     Var = var(Sepal.Length, na.rm=TRUE),
+                     SD = sd(Sepal.Length, na.rm=TRUE),
+                     Max = max(Sepal.Length, na.rm=TRUE),
+                     N = n())
+
+iris %>% group_by(Species)%>%summarise(Min = min(Sepal.Length, na.rm=TRUE),
+                     Median = median(Sepal.Length, na.rm=TRUE),
+                     Mean = mean(Sepal.Length, na.rm=TRUE),
+                     Var = var(Sepal.Length, na.rm=TRUE),
+                     SD = sd(Sepal.Length, na.rm=TRUE),
+                     Max = max(Sepal.Length, na.rm=TRUE),
+                     N = n())
+
+iris %>% group_by(Species)%>%summarise_at(vars(Sepal.Length:Petal.Width),list(min=min, max=max, med=mean, mediana=median,sd=sd),na.rm=TRUE)
+
+iris %>% group_by(Species)%>%summarise_all(list(min=min, max=max, med=mean, mediana=median,sd=sd),na.rm=TRUE)
+
+```
+
+### arrange
+
+```{r}
+
+iris %>% group_by(Species)%>%summarise(Mean_Sepal.Length = mean(Sepal.Length))%>%arrange(Species)
+
+
+iris %>% group_by(Species)%>%
+  summarise(Min = min(Sepal.Length, na.rm=TRUE),
+            Median = median(Sepal.Length, na.rm=TRUE),
+            Mean = mean(Sepal.Length, na.rm=TRUE),
+            Var = var(Sepal.Length, na.rm=TRUE),
+            SD = sd(Sepal.Length, na.rm=TRUE),
+            Max = max(Sepal.Length, na.rm=TRUE),
+            N = n()) %>%
+  arrange(desc(Max)) 
+  
+```
+
+### XXX_join
+
+```{r}
+
+x<-data.frame(name=c('John','Paul','George','Ringo','Stuart','Pete'),instrument=c('guitar','bass','guitar','drums','bass','drums'))
+y<-data.frame(name=c('John','Paul','George','Ringo','Brian'),band=c(TRUE,TRUE,TRUE,TRUE,FALSE))
+kable(x)
+kable(y)
+inner_join(x,y) # Incluye columnas con coincidencia
+left_join(x,y) # Todo x y la columnas coincidentes de y
+right_join(x,y) # Todo Y y la columnas coincidentes de X
+full_join(x,y)  # Incluye todas las columnas de X e Y
+semi_join(x,y) # Incluye filas de x que coinciden con y  pero solo mantiene las columnas de x
+anti_join(x,y) #Incluye filas de x que NO coinciden con y  pero solo mantiene las columnas de x
+  
+```
+
+### rename/mutate/transmute
+
+```{r}
+
+x<-data.frame(name=c('John','Paul','George','Ringo','Stuart','Pete'),
+              instrument=c('guitar','bass','guitar','drums','bass','drums'))
+y<-data.frame(name=c('John','Paul','George','Ringo','Brian'),band=c(TRUE,TRUE,TRUE,TRUE,FALSE))
+
+xN<-rename(x,nombre=name,instrumento=instrument)
+x
+xN
+```
+
+## Scoped Variant
+
+Extraído de <https://dcl-2017-04.github.io/curriculum/manip-scoped.html>
+
+### Sumario de todas las variables
+
+Se muestran dos formas de hacerla la operación solicitada. Se recomienda usar `across` ya que es más actual en la librería. 
+
+```{r}
+df <- tibble(
+  x = runif(100),
+  y = runif(100),
+  z = runif(100)
+)
+
+# Todas las variables. Se muestran dos formas de hacerlo. Es preferible usar across
+
+summarise_all(df, mean)
+summarise(df, across(everything(),mean))
+
+# Todas las variables,  varias funciones, (sd/mean= coeficiente de variación)
+summarise_all(df, funs(min, max))
+
+df|> summarise(across(everything(),.fns=list(min=min,max=max)))
+
+summarise_all(df, funs(sd(.) / mean(.)))
+df|> summarise(across(everything(),.fns=list(sd,mean)))
+
+# Todas las variables,  varias funciones con opciones de las funciones
+summarise_all(df, funs(sd(.) / mean(.,na.rm=TRUE)))
+myfun<-function(x){sd(x,na.rm=TRUE)/mean(x,na.rm=TRUE)}
+df|> summarise(across(everything(),.fns=myfun ))
+
+summarise_all(df, funs(sd(.) / mean(.,na.rm=TRUE)))%>%mutate_if(is.numeric,round,digits=2)
+
+df|> summarise(across(everything(),.fns=myfun))%>%mutate(across(where(is.numeric),round,digits=2))
+
+```
+
+### Sumario de variables seleccionadas
+
+```{r}
+summarise_at(df, vars(-z), mean)
+summarise(df,across(-z, mean))
+
+summarise_at(df, vars(x), funs(min, max))
+summarise(df, across(x,list(min, max)))
+
+summarise_at(df, vars(x, y), min)
+summarise(df, across(c(x,y),min))
+
+summarise_at(df, vars(x,y), funs(min, max))
+summarise(df, across(c(x,y), list(min, max)))
+
+library(tidyselect)
+summarise_at(iris, vars(contains('.')), funs(min, max))
+
+summarise(iris, across(contains('.'), list(min, max)))
+
+```
+
+### Sumario de variables que cumplen una condición
+ 
+ Puedes seguir un procedimiento similar para utilizar `across`
+
+```{r}
+iris%>%summarize_if(is.numeric,funs(min,max,sd,mean))
+iris%>%group_by(Species)%>%summarize_if(is.numeric,funs(min,max,sd,mean))
+
+iris%>%group_by(Species)%>%summarize(across(where(is.numeric),list(min,max,sd,mean)))
+
+
+starwars %>%
+  group_by(species) %>%
+  summarise_if(is.numeric, mean, na.rm = TRUE)
+
+starwars %>%
+  group_by(species) %>%
+  summarise(across(where(is.numeric), mean, na.rm = TRUE))
+```
+
+### Ejemplo con mutate
+
+Puedes seguir un procedimiento similar para utilizar `across`--> prueba a realizarlo tú.
+
+```{r}
+iris
+iris %>% mutate_if(is.factor, funs(toupper))
+iris %>% mutate_if(is.numeric, funs(ifelse(.<3, NA, .)))
+iris %>% mutate_if(is.numeric, funs(ifelse(.<3, 'CERO', .)))
+#Ej across
+iris %>% mutate(across(where(is.numeric), list(function(x){ifelse(x<3, 'CERO', x)})))
+
+```
+
+```{r}
+iris %>% group_by(Species)%>%summarise(Min = min(Sepal.Length, na.rm=TRUE),
+                     Median = median(Sepal.Length, na.rm=TRUE),
+                     Mean = mean(Sepal.Length, na.rm=TRUE),
+                     Var = var(Sepal.Length, na.rm=TRUE),
+                     SD = sd(Sepal.Length, na.rm=TRUE),
+                     Max = max(Sepal.Length, na.rm=TRUE),
+                     N = n()) %>%
+                   #  ungroup%>%
+                    mutate_if(is.numeric,round,digits=2)%>%
+                    arrange(desc(Species))%>%
+                    mutate_if(is.factor,funs(toupper))
+
+
+```
+
+## Ejercicio
+
+Se desea obtener una tabla formateada con los estadísticos, donde en la primera columna aparezca el nombre de la variable y posterirmente aparezca una columna con el `máximo`, otra con el `mínimo`, otra con la `mediana` y una tercera con con el valor `medio±desviación típica`.
+
+```{r}
+df
+ tabla<- summarise_all(df, funs(max, min, mediana=median,medio=mean,sdev=sd))%>%
+  gather(key=variableEstadis,value=valor)%>%
+  separate(col=variableEstadis,into=c('Variable','Estadistico'))%>%
+   spread(key=Estadistico,value=valor)%>%
+  dplyr::select(Variable,max,min,mediana,medio,sdev)%>%
+  mutate_if(is.numeric,round,2)%>%
+   unite(col='mean±sd',medio,sdev,sep='±')
+
+print(tabla)
+
+#Ejemplo de formateo de tablas con kableExtra
+library(kableExtra)
+bto <- c("striped", "condensed")
+kable(tabla) %>% kable_styling(bootstrap_options = bto)
+
+```
